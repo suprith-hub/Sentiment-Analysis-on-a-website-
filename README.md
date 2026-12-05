@@ -1,64 +1,70 @@
-# Text Analysis Project Readme
+# Sentiment Analysis on a Website
 
-## Input files
+Scrapes article text from a list of URLs with Selenium and computes sentiment and readability metrics for each article with NLTK and pandas, writing the results to `output.csv`.
 
-https://drive.google.com/drive/folders/16zZO-UD-6iqN-BT9S88aJ0Qe4rMZydwS are in the Google Drive
+## What it does
 
-## Overview
+For every `URL_ID, URL` row in an Excel input file, the pipeline:
 
-This project aims to perform text extraction and analysis on a set of articles retrieved from given URLs. 
-The solution includes a Python script (`main.py`) that uses Selenium for web scraping and NLTK for natural language processing. 
-The extracted data is then analyzed based on predefined variables, and the results are stored in an output CSV file.
+1. Opens the URL in Chrome (Selenium) and extracts the article title and body text (paragraphs, list items, `h2` headings) using hard-coded XPaths.
+2. Saves the text to `extracted_text_files/<URL_ID>.txt`.
+3. Cleans and tokenizes the text, then computes the metrics below and appends one row to `output.csv`. If no text could be extracted, the row is filled with `NaN`.
 
+### Metrics computed (see `analysis.py`)
 
-## Steps you need to perform
-Provide the path for 'StopWords', 'Master Directory' in constants,
-Give input file in the present directory
-Install WebDriver - chromedriver from : https://googlechromelabs.github.io/chrome-for-testing/#stable
-and provide its path 
-You will get the output in new output.csv file
---the text files are extracted in a separate folder
+- Positive score, negative score (matches against a positive/negative master dictionary)
+- Polarity score and subjectivity score
+- Average sentence length, average number of words per sentence
+- Percentage of complex words (more than 2 syllables), complex word count, Gunning Fog index
+- Word count (stopwords removed), syllables per word, average word length
+- Personal pronoun count
 
-## Dependencies
+Syllables are counted with a heuristic `sylco()` function in `helpers/syllables_count.py`.
 
-Ensure you have the following dependencies installed before running the script:
+## Tech stack
 
-- Selenium
-- NLTK
-- pandas
+Python, Selenium (Chrome), NLTK, pandas, openpyxl.
 
-You can install these dependencies using the following command:
+## Project structure
+
+```
+main.py                    # Entry point: orchestrates extraction and analysis
+data_extractor.py          # Extractor: Selenium scraping, stopword/dictionary/URL loading
+analysis.py                # Analyser: sentiment and readability metrics
+constants.py               # Folder and file names used by the scripts
+helpers/
+  create_file.py           # Creates output.csv header from "Output Data Structure.xlsx"
+  syllables_count.py       # Heuristic syllable counter
+```
+
+## Prerequisites
+
+- Python 3 and Google Chrome with a matching [chromedriver](https://googlechromelabs.github.io/chrome-for-testing/#stable)
+- NLTK tokenizer data (`punkt`); run `python -c "import nltk; nltk.download('punkt')"` if not already installed
+- Input data (not included in this repo; the original project links them on Google Drive: <https://drive.google.com/drive/folders/16zZO-UD-6iqN-BT9S88aJ0Qe4rMZydwS>). Place these in the repo root, matching `constants.py`:
+  - `Input.txt`: an Excel (`.xlsx`) file with `URL_ID` and `URL` columns (read with `pandas.read_excel`)
+  - `StopWords/`: stopword list files
+  - `MasterDictionary/`: exactly two files, positive words first and negative words second (as listed by `os.listdir`)
+  - `Output Data Structure.xlsx`: its column headers define the columns of `output.csv`
+
+## Installation
 
 ```bash
-pip install PySocks==1.7.1
-pip install attrs==23.1.0
-pip install certifi==2023.11.17
-pip install cffi==1.16.0
-pip install click==8.1.7
-pip install colorama==0.4.6
-pip install et-xmlfile==1.1.0
-pip install h11==0.14.0
-pip install idna==3.6
-pip install joblib==1.3.2
-pip install nltk==3.8.1
-pip install numpy==1.26.2
-pip install openpyxl==3.2.0b1
-pip install outcome==1.3.0.post0
-pip install pandas==2.2.0rc0
-pip install pycparser==2.21
-pip install python-dateutil==2.8.2
-pip install pytz==2023.3.post1
-pip install regex==2023.12.25
-pip install selenium==4.16.0
-pip install setuptools==69.0.3
-pip install six==1.16.0
-pip install sniffio==1.3.0
-pip install sortedcontainers==2.4.0
-pip install tqdm==4.66.1
-pip install trio==0.23.2
-pip install trio-websocket==0.11.1
-pip install tzdata==2023.3
-pip install urllib3==2.1.0
-pip install wheel==0.42.0
-pip install wsproto==1.2.0
+pip install selenium nltk pandas openpyxl
+```
 
+(The previous README listed pinned versions, e.g. `selenium==4.16.0`, `nltk==3.8.1`, `pandas==2.2.0rc0`, `openpyxl==3.2.0b1`; use those if you need to reproduce the original environment.)
+
+## Usage
+
+```bash
+python main.py
+```
+
+Results are written to `output.csv`, and the scraped article texts to `extracted_text_files/`.
+
+## Notes and limitations
+
+- Scraping relies on absolute XPaths for two specific page layouts, so it will only work for pages with that structure.
+- `DRIVER_FOLDER_PATH` in `constants.py` is appended to `PATH`; make sure chromedriver is reachable (Selenium Manager may also resolve it automatically).
+- The `MasterDictionary` file order and the input file name (`Input.txt` containing Excel data) are assumptions baked into the code.
